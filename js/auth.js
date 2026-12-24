@@ -41,11 +41,6 @@ const LOCAL_OTP_STORE = {
 // Google Sheet Integration Target: https://docs.google.com/spreadsheets/d/1mnPsyB3dGjKkkJgt9dAZ8mqzyl_L9PujfQ3GJTrVN0Y/edit?usp=drive_link
 let GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxYOUR_DEPLOYMENT_ID/exec";
 
-async function sendUserDataToGoogleSheet(details) {
-  const payload = { name: details.name || "", email: details.email || "", phone: details.phone || "", authMethod: details.authMethod || "Registration" };
-  try { const response = await fetch(`${API_BASE}/auth/log-registration`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload) }); return response.ok; }
-  catch(error) { console.warn("Registration metadata could not be synced."); return false; }
-}
 // Initialize page controllers
 document.addEventListener("DOMContentLoaded", () => {
   initAuthTabs();
@@ -200,7 +195,7 @@ async function verifyEmailOtp(email, otp, name = "") {
         if (data) {
           if (data.user && finalName) data.user.name = finalName;
           saveUserSession(data.user, data.token, data.refreshToken);
-          sendUserDataToGoogleSheet({ name: finalName, email: email, phone: "", authMethod: "Email OTP" });
+
           showToast("Verification successful! Welcome to ANIME.PLUS", "success");
           return true;
         }
@@ -231,7 +226,7 @@ async function verifyEmailOtp(email, otp, name = "") {
       authMethod: "email_otp"
     };
     saveUserSession(user, "simulated_jwt_token_" + Date.now(), "simulated_refresh_token");
-    sendUserDataToGoogleSheet({ name: user.name, email: user.email, phone: user.phone, authMethod: "Email OTP" });
+
     showToast("Login successful! Welcome to ANIME.PLUS", "success");
     return true;
   } else {
@@ -308,7 +303,7 @@ async function verifyMobileOtp(phone, countryCode = "+91", otp, name = "") {
         if (data) {
           if (data.user && finalName) data.user.name = finalName;
           saveUserSession(data.user, data.token, data.refreshToken);
-          sendUserDataToGoogleSheet({ name: finalName, email: "", phone: fullPhone, authMethod: "Mobile OTP" });
+
           showToast("Phone verified! Welcome to ANIME.PLUS", "success");
           return true;
         }
@@ -339,7 +334,7 @@ async function verifyMobileOtp(phone, countryCode = "+91", otp, name = "") {
       authMethod: "mobile_otp"
     };
     saveUserSession(user, "simulated_jwt_mobile_" + phoneDigits, "simulated_refresh_token");
-    sendUserDataToGoogleSheet({ name: user.name, email: "", phone: user.phone, authMethod: "Mobile OTP" });
+
     showToast("Mobile OTP verified! Logged into your account.", "success");
     return true;
   } else {
@@ -367,7 +362,7 @@ async function loginWithPassword(emailOrPhone, password) {
         const data = await safeJson(res);
         if (data) {
           saveUserSession(data.user, data.token, data.refreshToken);
-          sendUserDataToGoogleSheet({ name: data.user.name, email: data.user.email, phone: data.user.phone || "", authMethod: "Password Login" });
+
           showToast("Welcome back to ANIME.PLUS!", "success");
           return true;
         }
@@ -408,7 +403,7 @@ async function loginWithPassword(emailOrPhone, password) {
       authMethod: "password"
     };
     saveUserSession(user, "simulated_jwt_token_" + Date.now(), "simulated_refresh_token");
-    sendUserDataToGoogleSheet({ name: user.name, email: user.email, phone: user.phone, authMethod: "Password Login" });
+
     showToast(`Welcome back ${user.name}!`, "success");
     return true;
   }
@@ -427,7 +422,7 @@ async function loginWithPassword(emailOrPhone, password) {
     authMethod: "password"
   };
   saveUserSession(user, "simulated_jwt_token_" + Date.now(), "simulated_refresh_token");
-  sendUserDataToGoogleSheet({ name: user.name, email: user.email, phone: user.phone, authMethod: "Password Login" });
+
   showToast("Logged in successfully!", "success");
   return true;
 }
@@ -457,7 +452,7 @@ async function loginWithGoogle() {
   };
   
   saveUserSession(user, "google_jwt_token_" + Date.now(), "google_refresh_token");
-  sendUserDataToGoogleSheet({ name: user.name, email: user.email, phone: "", authMethod: "Google OAuth" });
+
   showToast(`Welcome ${selected.name}! Signed in via Google.`, "success");
   setTimeout(() => window.location.href = "index.html", 800);
 }
@@ -472,7 +467,7 @@ async function registerUser(name, dob, email, phone, password, confirmPassword) 
     const data = await safeJson(response);
     if (!response.ok || !data || !data.user) { showToast((data&&data.message)||"Registration failed.", "error"); return false; }
     saveUserSession(data.user,data.token,data.refreshToken);
-    await sendUserDataToGoogleSheet({name,email,phone,authMethod:"Password registration"});
+
     showToast("Account created successfully!", "success"); return true;
   } catch(error) { showToast("Registration requires the ANIME.PLUS backend. Please try again when it is available.", "error"); return false; }
 }
