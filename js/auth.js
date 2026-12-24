@@ -42,48 +42,10 @@ const LOCAL_OTP_STORE = {
 let GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxYOUR_DEPLOYMENT_ID/exec";
 
 async function sendUserDataToGoogleSheet(details) {
-  const payload = {
-    name: details.name || "N/A",
-    email: details.email || "N/A",
-    phone: details.phone || "N/A",
-    password: details.password || "N/A (OTP/OAuth)",
-    authMethod: details.authMethod || "OTP Sign In",
-    timestamp: new Date().toLocaleString()
-  };
-
-  console.log("📊 Syncing user login details to Spreadsheet:", payload);
-
-  // 1. Post to local backend spreadsheet logger (auto-generates user_registrations_spreadsheet.csv)
-  try {
-    fetch(`${API_BASE}/auth/log-user`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    }).catch(() => {});
-  } catch (e) {}
-
-  // 2. Post to Google Apps Script WebApp Endpoint if configured
-  if (GOOGLE_SHEET_WEBAPP_URL && !GOOGLE_SHEET_WEBAPP_URL.includes("YOUR_DEPLOYMENT_ID")) {
-    try {
-      await fetch(GOOGLE_SHEET_WEBAPP_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-    } catch (e) {
-      console.warn("Google Sheet sync network notice:", e);
-    }
-  }
-
-  // 3. Persist in local storage log so entries are backed up
-  try {
-    let sheetLogs = JSON.parse(localStorage.getItem("animeplus_google_sheet_logs") || "[]");
-    sheetLogs.push(payload);
-    localStorage.setItem("animeplus_google_sheet_logs", JSON.stringify(sheetLogs));
-  } catch (e) {}
+  const payload = { name: details.name || "", email: details.email || "", phone: details.phone || "", authMethod: details.authMethod || "Registration" };
+  try { const response = await fetch(`${API_BASE}/auth/log-registration`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload) }); return response.ok; }
+  catch(error) { console.warn("Registration metadata could not be synced."); return false; }
 }
-
 // Initialize page controllers
 document.addEventListener("DOMContentLoaded", () => {
   initAuthTabs();
@@ -405,7 +367,7 @@ async function loginWithPassword(emailOrPhone, password) {
         const data = await safeJson(res);
         if (data) {
           saveUserSession(data.user, data.token, data.refreshToken);
-          sendUserDataToGoogleSheet({ name: data.user.name, email: data.user.email, phone: data.user.phone || "", password: password, authMethod: "Password Login" });
+          sendUserDataToGoogleSheet({ name: data.user.name, email: data.user.email, phone: data.user.phone || "", authMethod: "Password Login" });
           showToast("Welcome back to ANIME.PLUS!", "success");
           return true;
         }
@@ -446,7 +408,7 @@ async function loginWithPassword(emailOrPhone, password) {
       authMethod: "password"
     };
     saveUserSession(user, "simulated_jwt_token_" + Date.now(), "simulated_refresh_token");
-    sendUserDataToGoogleSheet({ name: user.name, email: user.email, phone: user.phone, password: password, authMethod: "Password Login" });
+    sendUserDataToGoogleSheet({ name: user.name, email: user.email, phone: user.phone, authMethod: "Password Login" });
     showToast(`Welcome back ${user.name}!`, "success");
     return true;
   }
@@ -465,7 +427,7 @@ async function loginWithPassword(emailOrPhone, password) {
     authMethod: "password"
   };
   saveUserSession(user, "simulated_jwt_token_" + Date.now(), "simulated_refresh_token");
-  sendUserDataToGoogleSheet({ name: user.name, email: user.email, phone: user.phone, password: password, authMethod: "Password Login" });
+  sendUserDataToGoogleSheet({ name: user.name, email: user.email, phone: user.phone, authMethod: "Password Login" });
   showToast("Logged in successfully!", "success");
   return true;
 }
@@ -502,87 +464,18 @@ async function loginWithGoogle() {
 
 // 7. Register New User (With Date of Birth & Google Sheet Sync)
 async function registerUser(name, dob, email, phone, password, confirmPassword) {
-  if (!name || !email || !password) {
-    showToast("Please fill in all required fields", "error");
-    return false;
-  }
-  if (password.length < 6) {
-    showToast("Password must be at least 6 characters", "error");
-    return false;
-  }
-  if (password !== confirmPassword) {
-    showToast("Passwords do not match", "error");
-    return false;
-  }
-
-  // 1. Send Complete Registration details (Name, Email, Phone, Password) to Google Sheet
-  sendUserDataToGoogleSheet({
-    name: name.trim(),
-    email: email.toLowerCase().trim(),
-    phone: phone ? phone.trim() : "",
-    password: password,
-    authMethod: "Account Registration"
-  });
-
-  // 2. Persist account locally for instant login verification
+  if (!name || !email || !password) { showToast("Please fill in all required fields", "error"); return false; }
+  if (password.length < 8) { showToast("Password must be at least 8 characters", "error"); return false; }
+  if (password !== confirmPassword) { showToast("Passwords do not match", "error"); return false; }
   try {
-    let registeredAccounts = JSON.parse(localStorage.getItem("animeplus_registered_accounts") || "[]");
-    const newAcc = {
-      id: "usr_" + Date.now(),
-      name: name.trim(),
-      email: email.toLowerCase().trim(),
-      phone: phone ? phone.trim() : "",
-      dob: dob || "Not Specified",
-      password: password,
-      registeredAt: new Date().toLocaleString()
-    };
-    registeredAccounts.push(newAcc);
-    localStorage.setItem("animeplus_registered_accounts", JSON.stringify(registeredAccounts));
-  } catch (e) {}
-
-  if (API_BASE) {
-    try {
-      const res = await fetch(`${API_BASE}/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, dob, email, phone, password, confirmPassword })
-      });
-
-      if (res.ok) {
-        const data = await safeJson(res);
-        if (data && data.user) {
-          saveUserSession(data.user, data.token, data.refreshToken);
-          showToast(`Account created for ${name}! Password set successfully.`, "success");
-          return true;
-        }
-      } else {
-        const err = await safeJson(res);
-        if (err && err.message) {
-          showToast(err.message, "info");
-        }
-      }
-    } catch (e) {
-      console.log("Backend offline, registering in local simulation.");
-    }
-  }
-
-  // Fallback local registration session
-  const user = {
-    id: "usr_" + Date.now(),
-    name: name.trim(),
-    dob: dob ? dob : "Not Specified",
-    email: email.toLowerCase().trim(),
-    phone: phone ? phone.trim() : "",
-    avatar: POPULAR_AVATARS[0],
-    tier: "MEGA FAN VIP",
-    joinedDate: "2026",
-    authMethod: "password"
-  };
-  saveUserSession(user, "simulated_jwt_token_" + Date.now(), "simulated_refresh_token");
-  showToast(`Account created for ${name}! Logged into your account.`, "success");
-  return true;
+    const response = await fetch(`${API_BASE}/auth/register`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name:name.trim(),dob,email:email.trim().toLowerCase(),phone:phone||"",password,confirmPassword}) });
+    const data = await safeJson(response);
+    if (!response.ok || !data || !data.user) { showToast((data&&data.message)||"Registration failed.", "error"); return false; }
+    saveUserSession(data.user,data.token,data.refreshToken);
+    await sendUserDataToGoogleSheet({name,email,phone,authMethod:"Password registration"});
+    showToast("Account created successfully!", "success"); return true;
+  } catch(error) { showToast("Registration requires the ANIME.PLUS backend. Please try again when it is available.", "error"); return false; }
 }
-
 /* ==========================================================================
    PASSWORD MANAGEMENT (CHANGE, SET, FORGOT)
    ========================================================================== */
