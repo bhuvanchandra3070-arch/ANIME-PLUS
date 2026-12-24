@@ -15,7 +15,7 @@ const protect = (req, res, next) => {
 
         const decoded = jwt.verify(
             token,
-            process.env.JWT_SECRET || "crunchy_secret_key_change_in_production"
+            process.env.JWT_SECRET
         );
 
         req.userId = decoded.userId;

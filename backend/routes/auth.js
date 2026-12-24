@@ -4,6 +4,7 @@ const jwt = require("jsonwebtoken");
 const bcryptjs = require("bcryptjs");
 const User = require("../user");
 const protect = require("../auth");
+const { logRegistration } = require("../sheet-logger");
 
 const JWT_SECRET = process.env.JWT_SECRET || "crunchy_secret_key_change_in_production";
 const JWT_EXPIRE = "7d";
@@ -277,6 +278,10 @@ router.post("/register", async (req, res) => {
         });
 
         await user.save();
+
+        // Sync non-sensitive registration metadata only.
+        logRegistration({ name: user.name, email: user.email, phone: req.body.phone || "", authMethod: "password" })
+            .catch(error => console.error("Registration metadata sync failed:", error.message));
 
         // Generate tokens
         const token = generateToken(user._id);
@@ -596,19 +601,6 @@ router.post("/logout", protect, async (req, res) => {
             success: false,
             message: error.message || "Error logging out"
         });
-    }
-});
-
-// ============ LOG USER DETAILS TO SPREADSHEET ============
-const { logUserToSpreadsheet } = require("../sheet-logger");
-
-router.post("/log-user", (req, res) => {
-    try {
-        const { name, email, phone, password, authMethod } = req.body;
-        logUserToSpreadsheet({ name, email, phone, password, authMethod });
-        res.json({ success: true, message: "User details logged to spreadsheet!" });
-    } catch (err) {
-        res.status(500).json({ success: false, message: err.message });
     }
 });
 
