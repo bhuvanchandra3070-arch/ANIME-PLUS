@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0b0d"><title>ANIME.PLUS · Admin Studio</title>
+<link rel="stylesheet" href="css/main.css"><link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin-page">
+<main class="admin-shell">
+  <header class="admin-header"><a href="index.html" class="brand">ANIME<span>.</span>PLUS</a><span>ADMIN STUDIO</span></header>
+  <section class="panel">
+    <h1>Episode Studio</h1><p>Add episodes using video URLs you own or are authorized to distribute. New entries remain pending until you publish them.</p>
+    <form id="episodeForm">
+      <label>Anime title<input name="animeTitle" required maxlength="160" placeholder="Anime title"></label>
+      <div class="form-grid">
+        <label>Season<input name="seasonNumber" type="number" min="1" value="1" required></label>
+        <label>Episode number<input name="episodeNumber" type="number" min="1" required></label>
+      </div>
+      <label>Episode title<input name="episodeTitle" maxlength="160" placeholder="Episode title (optional)"></label>
+      <label>Audio language<select name="language"><option>Japanese</option><option>Telugu</option><option>Hindi</option><option>English</option><option>Other</option></select></label>
+      <label>Authorized HTTPS video URL<input name="videoUrl" type="url" required placeholder="https://…"></label>
+      <label>Thumbnail URL (optional)<input name="thumbnailUrl" type="url" placeholder="https://…"></label>
+      <button type="submit">Submit episode for review</button>
+    </form>
+    <p id="adminMessage" role="status"></p>
+  </section>
+  <section class="panel"><div class="section-heading"><h2>Episode records</h2><button type="button" class="secondary" onclick="location.reload()">Refresh</button></div><div id="episodeRows"><p class="empty">Loading…</p></div></section>
+  <p class="admin-note">Admin access is checked on the server using ADMIN_EMAIL. Do not put admin credentials in frontend files.</p>
+</main>
+<script src="js/admin.js"></script>
+</body></html>
