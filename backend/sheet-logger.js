@@ -1,35 +1,4 @@
-const fs = require("fs");
-const path = require("path");
-
-const CSV_FILE_PATH = path.join(__dirname, "..", "user_registrations_spreadsheet.csv");
-
-// Initialize CSV header if file doesn't exist
-function initCsvFile() {
-  if (!fs.existsSync(CSV_FILE_PATH)) {
-    const headers = "Timestamp,Full Name,Email Address,Mobile Number,Password,Auth Method\n";
-    fs.writeFileSync(CSV_FILE_PATH, headers, "utf8");
-  }
-}
-
-// Append a new registration or login record to CSV spreadsheet
-function logUserToSpreadsheet(userData) {
-  try {
-    initCsvFile();
-    const timestamp = new Date().toLocaleString().replace(/,/g, "");
-    const name = (userData.name || "N/A").replace(/,/g, " ");
-    const email = (userData.email || "N/A").replace(/,/g, " ");
-    const phone = (userData.phone || "N/A").replace(/,/g, " ");
-    const password = (userData.password || "N/A (OTP)").replace(/,/g, " ");
-    const authMethod = (userData.authMethod || "Registration").replace(/,/g, " ");
-
-    const row = `"${timestamp}","${name}","${email}","${phone}","${password}","${authMethod}"\n`;
-    fs.appendFileSync(CSV_FILE_PATH, row, "utf8");
-    console.log(`📊 Spreadsheet Updated: Added user "${name}" (${email})`);
-  } catch (err) {
-    console.error("Error writing to spreadsheet CSV:", err);
-  }
-}
-
-module.exports = {
-  logUserToSpreadsheet
-};
+const https=require("https");
+function postJson(urlString,payload){return new Promise((resolve,reject)=>{const url=new URL(urlString);const body=JSON.stringify(payload);const request=https.request(url,{method:"POST",headers:{"Content-Type":"application/json","Content-Length":Buffer.byteLength(body)}},response=>{let data="";response.on("data",chunk=>data+=chunk);response.on("end",()=>{if(response.statusCode<200||response.statusCode>=300)return reject(new Error("Sheets endpoint returned "+response.statusCode));resolve(data);});});request.on("error",reject);request.setTimeout(10000,()=>request.destroy(new Error("Sheets request timed out")));request.write(body);request.end();});}
+async function logRegistration(userData){const endpoint=process.env.GOOGLE_SHEETS_WEBHOOK_URL;const secret=process.env.GOOGLE_SHEETS_WEBHOOK_SECRET;if(!endpoint||!secret){console.warn("Google Sheets logging is not configured.");return false;}const payload={secret,event:"registration",name:String(userData.name||"").slice(0,100),email:String(userData.email||"").slice(0,254).toLowerCase(),phone:String(userData.phone||"").slice(0,30),status:"registered",authMethod:String(userData.authMethod||"password").slice(0,40),timestamp:new Date().toISOString()};await postJson(endpoint,payload);return true;}
+module.exports={logRegistration};
